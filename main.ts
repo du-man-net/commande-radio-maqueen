@@ -16,12 +16,12 @@ namespace Maqueen_V5 {
         speed3 = 3
     }
     export enum Motors {
+        //% block="les deux"
+        All = 2,
         //% block="gauche"
         M1 = 0,
         //% block="droite"
-        M2 = 1,
-        //% block="les deux"
-        All = 2
+        M2 = 1
     }
     export enum Servos {
         //% block="S1"
@@ -48,12 +48,6 @@ namespace Maqueen_V5 {
         speed4 = 4,
         //% block="5"
         speed5 = 5
-    }
-    export enum Dir {
-        //% block="en avant"
-        CW = 0,
-        //% block="en arrière"
-        CCW = 1
     }
     export enum Voltage {
         //% block="bas"
@@ -107,9 +101,7 @@ namespace Maqueen_V5 {
         //% block="tourner à droite"
         TurnRight = 2,
         //% block="tourner à gauche"
-        TurnLeft = 3,
-        //% block="s'arrêter"
-        Stop = 4
+        TurnLeft = 3
     }
     export enum UltrasonicComparison {
         //% block="inférieure à"
@@ -170,21 +162,6 @@ namespace Maqueen_V5 {
     export function patrolling(patrol: Patrolling) { send("PAT", patrol == Patrolling.ON ? 1 : 0) }
     //% blockId=radio_v5_patrol_speed block="régler la vitesse du suivi de ligne|%speed" weight=254 group="Maqueen V5 (radio)"
     export function patrolSpeed(speed: PatrolSpeed) { send("PS", speed) }
-    //% blockId=radio_v5_motor block="moteur|%index|avancer|%direction|à la vitesse|%speed" speed.min=0 speed.max=255 weight=252 group="Maqueen V5 (radio)"
-    export function motorRun(index: Motors, direction: Dir, speed: number) {
-        speed = Math.constrain(speed, 0, 255)
-        switch (index) {
-            case Motors.All:
-                radio.sendString("MA:" + direction + "," + speed)
-                break
-            case Motors.M1:
-                radio.sendString("M0:" + direction + "," + speed)
-                break
-            case Motors.M2:
-                radio.sendString("M1:" + direction + "," + speed)
-                break
-        }
-    }
     //% blockId=radio_v5_move block="déplacer le Maqueen|%action|à la vitesse|%speed" speed.min=0 speed.max=255 weight=251 group="Maqueen V5 (radio)"
     export function move(action: MoveAction, speed: number = 120) {
         speed = Math.constrain(speed, 0, 255)
@@ -208,7 +185,11 @@ namespace Maqueen_V5 {
         configureUltrasonic(operator, value, true)
     }
     //% blockId=radio_v5_motor_stop block="arrêter le moteur|%motors" weight=240 group="Maqueen V5 (radio)"
-    export function motorStop(motors: Motors) { motorRun(motors, Dir.CW, 0) }
+    export function motorStop(motors: Motors) {
+        if (motors == Motors.All) radio.sendString("MA:0,0")
+        else if (motors == Motors.M1) radio.sendString("M0:0,0")
+        else radio.sendString("M1:0,0")
+    }
     //% blockId=radio_v5_ultrasonic block="distance mesurée par le capteur ultrason" weight=95 group="Maqueen V5 (radio)"
     export function Ultrasonic(): number { return ultra }
     //% blockId=radio_v5_read_patrol block="état du capteur de ligne|%patrol" weight=20 group="Maqueen V5 (radio)"
