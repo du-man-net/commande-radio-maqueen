@@ -99,9 +99,30 @@ namespace Maqueen_V5 {
         //% block="éteint"
         Black = 8
     }
+    export enum MoveAction {
+        //% block="avancer"
+        Forward = 0,
+        //% block="reculer"
+        Backward = 1,
+        //% block="tourner à droite"
+        TurnRight = 2,
+        //% block="tourner à gauche"
+        TurnLeft = 3,
+        //% block="s'arrêter"
+        Stop = 4
+    }
+    export enum UltrasonicComparison {
+        //% block="<"
+        LessThan = 1,
+        //% block=">"
+        GreaterThan = 2,
+        //% block="="
+        Equal = 3
+    }
 
     let line = 0, adcL = 0, adcM = 0, adcR = 0, lightL = 0, lightR = 0, ultra = 500, battery = 0
     let version = ""
+    let lastComparison = -1, lastThreshold = -1, ultrasonicCondition = false
     radio.setGroup(23)
     radio.onReceivedString(function (s: string) {
         let p = s.indexOf(":"); if (p < 1) return
@@ -113,28 +134,13 @@ namespace Maqueen_V5 {
         else if (k == "QL") lightL = parseInt(v)
         else if (k == "QR") lightR = parseInt(v)
         else if (k == "U") ultra = parseInt(v)
+        else if (k == "UC") ultrasonicCondition = parseInt(v) == 1
         else if (k == "B") battery = parseInt(v)
         else if (k == "V") version += v
     })
-    // Lissage des émissions : un seul paquet par créneau pour laisser au robot
-    // le temps de recevoir et traiter les commandes entre ses trames capteurs.
-    let txQueue: string[] = []
-    function queuePacket(packet: string) {
-        // Les commandes les plus récentes restent prioritaires si le programme
-        // de télécommande produit beaucoup plus vite que le débit radio.
-        if (txQueue.length >= 24) txQueue.shift()
-        txQueue.push(packet)
-    }
-    function send(order: string, value: number) { queuePacket(order + ":" + Math.round(value)) }
-    function request(order: string) { queuePacket(order + ":0") }
-    basic.forever(function () {
-        if (txQueue.length > 0) {
-            radio.sendString(txQueue.shift())
-            basic.pause(35)
-        } else {
-            basic.pause(5)
-        }
-    })
+    // Les actions composées envoient un seul ordre ; le robot les exécute localement.
+    function send(order: string, value: number) { radio.sendString(order + ":" + Math.round(value)) }
+    function request(order: string) { radio.sendString(order + ":0") }
 
     // API Maqueen V5
     //% blockId=radio_v5_init block="initialiser le Maqueen V5 par radio" weight=255 group="Maqueen V5 (radio)"
@@ -146,8 +152,29 @@ namespace Maqueen_V5 {
     //% blockId=radio_v5_motor block="moteur|%index|avancer|%direction|à la vitesse|%speed" speed.min=0 speed.max=255 weight=252 group="Maqueen V5 (radio)"
     export function motorRun(index: Motors, direction: Dir, speed: number) {
         speed = Math.constrain(speed, 0, 255)
-        if (index == Motors.M1 || index == Motors.All) queuePacket("M0:" + direction + "," + speed)
-        if (index == Motors.M2 || index == Motors.All) queuePacket("M1:" + direction + "," + speed)
+        if (index == Motors.M1 || index == Motors.All) radio.sendString("M0:" + direction + "," + speed)
+        if (index == Motors.M2 || index == Motors.All) radio.sendString("M1:" + direction + "," + speed)
+    }
+    //% blockId=radio_v5_move block="déplacer le Maqueen|%action|à la vitesse|%speed" speed.min=0 speed.max=255 weight=251 group="Maqueen V5 (radio)"
+    export function move(action: MoveAction, speed: number = 120) {
+        speed = Math.constrain(speed, 0, 255)
+        radio.sendString("MV:" + action + "," + speed + ",0")
+    }
+    //% blockId=radio_v5_move_for block="déplacer le Maqueen|%action|à la vitesse|%speed|pendant|%seconds|secondes" speed.min=0 speed.max=255 seconds.min=0.1 seconds.max=60 weight=250 group="Maqueen V5 (radio)"
+    export function moveFor(action: MoveAction, speed: number, seconds: number) {
+        speed = Math.constrain(speed, 0, 255)
+        let duration = Math.constrain(Math.round(seconds * 1000), 100, 60000)
+        radio.sendString("MV:" + action + "," + speed + "," + duration)
+    }
+    //% blockId=radio_v5_ultrasonic_compare block="distance ultrason|%operator|%value|cm" value.min=0 value.max=500 weight=94 group="Maqueen V5 (radio)"
+    export function ultrasonicCompare(operator: UltrasonicComparison, value: number): boolean {
+        value = Math.constrain(value, 0, 500)
+        if (lastComparison != operator || lastThreshold != value) {
+            radio.sendString("US:" + operator + "," + value)
+            lastComparison = operator
+            lastThreshold = value
+        }
+        return ultrasonicCondition
     }
     //% blockId=radio_v5_motor_stop block="arrêter le moteur|%motors" weight=240 group="Maqueen V5 (radio)"
     export function motorStop(motors: Motors) { motorRun(motors, Dir.CW, 0) }
