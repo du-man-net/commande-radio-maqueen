@@ -173,6 +173,9 @@ namespace Maqueen_V5 {
         speed = Math.constrain(speed, 0, 255)
         let duration = Math.constrain(Math.round(seconds * 1000), 100, 60000)
         radio.sendString("MV:" + action + "," + speed + "," + duration)
+        // Le robot s'arrête localement à l'échéance ; on attend aussi ici afin
+        // que le programme MakeCode n'exécute pas le bloc suivant trop tôt.
+        basic.pause(duration)
     }
     //% blockId=radio_v5_ultrasonic_compare block="distance ultrason|%operator|%value|cm" value.min=0 value.max=500 weight=94 group="Maqueen V5 (radio)"
     export function ultrasonicCompare(operator: UltrasonicComparison, value: number): boolean {
