@@ -122,7 +122,8 @@ namespace Maqueen_V5 {
 
     let line = 0, adcL = 0, adcM = 0, adcR = 0, lightL = 0, lightR = 0, ultra = 500, battery = 0
     let version = ""
-    let lastComparison = -1, lastThreshold = -1, ultrasonicCondition = false
+    let lastComparison = -1, lastThreshold = -1, lastStopMode = false, ultrasonicCondition = false
+    let configAcknowledged = true, configSentAt = 0
     radio.setGroup(23)
     radio.onReceivedString(function (s: string) {
         let p = s.indexOf(":"); if (p < 1) return
@@ -135,12 +136,32 @@ namespace Maqueen_V5 {
         else if (k == "QR") lightR = parseInt(v)
         else if (k == "U") ultra = parseInt(v)
         else if (k == "UC") ultrasonicCondition = parseInt(v) == 1
+        else if (k == "UA" && v == lastComparison + "," + lastThreshold + "," + (lastStopMode ? 1 : 0)) configAcknowledged = true
         else if (k == "B") battery = parseInt(v)
         else if (k == "V") version += v
     })
     // Les actions composées envoient un seul ordre ; le robot les exécute localement.
     function send(order: string, value: number) { radio.sendString(order + ":" + Math.round(value)) }
     function request(order: string) { radio.sendString(order + ":0") }
+    function configureUltrasonic(operator: UltrasonicComparison, value: number, stopMode: boolean) {
+        if (lastComparison != operator || lastThreshold != value || lastStopMode != stopMode) {
+            lastComparison = operator
+            lastThreshold = value
+            lastStopMode = stopMode
+            configAcknowledged = false
+            configSentAt = 0
+        }
+        if (!configAcknowledged && (configSentAt == 0 || input.runningTime() - configSentAt >= 300)) {
+            radio.sendString("US:" + operator + "," + value + "," + (stopMode ? 1 : 0))
+            configSentAt = input.runningTime()
+        }
+    }
+    // Réessaie une configuration si la trame radio ou son accusé de réception est perdu.
+    basic.forever(function () {
+        if (!configAcknowledged && lastComparison >= 0)
+            configureUltrasonic(lastComparison, lastThreshold, lastStopMode)
+        basic.pause(50)
+    })
 
     // API Maqueen V5
     //% blockId=radio_v5_init block="initialiser le Maqueen V5 par radio" weight=255 group="Maqueen V5 (radio)"
@@ -152,6 +173,10 @@ namespace Maqueen_V5 {
     //% blockId=radio_v5_motor block="moteur|%index|avancer|%direction|à la vitesse|%speed" speed.min=0 speed.max=255 weight=252 group="Maqueen V5 (radio)"
     export function motorRun(index: Motors, direction: Dir, speed: number) {
         speed = Math.constrain(speed, 0, 255)
+        if (index == Motors.All) {
+            radio.sendString("MA:" + direction + "," + speed)
+            return
+        }
         if (index == Motors.M1 || index == Motors.All) radio.sendString("M0:" + direction + "," + speed)
         if (index == Motors.M2 || index == Motors.All) radio.sendString("M1:" + direction + "," + speed)
     }
@@ -169,12 +194,13 @@ namespace Maqueen_V5 {
     //% blockId=radio_v5_ultrasonic_compare block="distance ultrason|%operator|%value|cm" value.min=0 value.max=500 weight=94 group="Maqueen V5 (radio)"
     export function ultrasonicCompare(operator: UltrasonicComparison, value: number): boolean {
         value = Math.constrain(value, 0, 500)
-        if (lastComparison != operator || lastThreshold != value) {
-            radio.sendString("US:" + operator + "," + value)
-            lastComparison = operator
-            lastThreshold = value
-        }
+        configureUltrasonic(operator, value, false)
         return ultrasonicCondition
+    }
+    //% blockId=radio_v5_stop_on_distance block="arrêter le Maqueen si la distance ultrason|%operator|%value|cm" value.min=0 value.max=500 weight=93 group="Maqueen V5 (radio)"
+    export function stopWhenUltrasonic(operator: UltrasonicComparison, value: number) {
+        value = Math.constrain(value, 0, 500)
+        configureUltrasonic(operator, value, true)
     }
     //% blockId=radio_v5_motor_stop block="arrêter le moteur|%motors" weight=240 group="Maqueen V5 (radio)"
     export function motorStop(motors: Motors) { motorRun(motors, Dir.CW, 0) }
