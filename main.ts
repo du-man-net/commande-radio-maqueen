@@ -1,6 +1,5 @@
 // Proxy radio de l'API Maqueen_V5. Le robot doit utiliser le même groupe radio (23).
-// Les capteurs sont mis en cache à la réception ; les fonctions de lecture demandent
-// aussi une nouvelle mesure puis renvoient la dernière valeur reçue (non bloquant).
+    // Les capteurs sont diffusés en continu et mis en cache à la réception.
 namespace Maqueen_V5 {
     export enum Patrolling {
         //% block="activé"
@@ -117,8 +116,25 @@ namespace Maqueen_V5 {
         else if (k == "B") battery = parseInt(v)
         else if (k == "V") version += v
     })
-    function send(order: string, value: number) { radio.sendString(order + ":" + Math.round(value)) }
-    function request(order: string) { radio.sendString(order + ":0") }
+    // Lissage des émissions : un seul paquet par créneau pour laisser au robot
+    // le temps de recevoir et traiter les commandes entre ses trames capteurs.
+    let txQueue: string[] = []
+    function queuePacket(packet: string) {
+        // Les commandes les plus récentes restent prioritaires si le programme
+        // de télécommande produit beaucoup plus vite que le débit radio.
+        if (txQueue.length >= 24) txQueue.shift()
+        txQueue.push(packet)
+    }
+    function send(order: string, value: number) { queuePacket(order + ":" + Math.round(value)) }
+    function request(order: string) { queuePacket(order + ":0") }
+    basic.forever(function () {
+        if (txQueue.length > 0) {
+            radio.sendString(txQueue.shift())
+            basic.pause(35)
+        } else {
+            basic.pause(5)
+        }
+    })
 
     // API Maqueen V5
     //% blockId=radio_v5_init block="initialiser le Maqueen V5 par radio" weight=255 group="Maqueen V5 (radio)"
@@ -130,18 +146,17 @@ namespace Maqueen_V5 {
     //% blockId=radio_v5_motor block="moteur|%index|avancer|%direction|à la vitesse|%speed" speed.min=0 speed.max=255 weight=252 group="Maqueen V5 (radio)"
     export function motorRun(index: Motors, direction: Dir, speed: number) {
         speed = Math.constrain(speed, 0, 255)
-        if (index == Motors.M1 || index == Motors.All) radio.sendString("M0:" + direction + "," + speed)
-        if (index == Motors.M2 || index == Motors.All) radio.sendString("M1:" + direction + "," + speed)
+        if (index == Motors.M1 || index == Motors.All) queuePacket("M0:" + direction + "," + speed)
+        if (index == Motors.M2 || index == Motors.All) queuePacket("M1:" + direction + "," + speed)
     }
     //% blockId=radio_v5_motor_stop block="arrêter le moteur|%motors" weight=240 group="Maqueen V5 (radio)"
     export function motorStop(motors: Motors) { motorRun(motors, Dir.CW, 0) }
     //% blockId=radio_v5_ultrasonic block="distance mesurée par le capteur ultrason" weight=95 group="Maqueen V5 (radio)"
-    export function Ultrasonic(): number { request("U?"); return ultra }
+    export function Ultrasonic(): number { return ultra }
     //% blockId=radio_v5_read_patrol block="état du capteur de ligne|%patrol" weight=20 group="Maqueen V5 (radio)"
-    export function readPatrol(patrol: Patrol): number { request("R?"); return (line >> (3 - patrol)) & 1 }
+    export function readPatrol(patrol: Patrol): number { return (line >> (3 - patrol)) & 1 }
     //% blockId=radio_v5_read_patrol_adc block="valeur ADC du capteur de ligne|%patrol" weight=21 group="Maqueen V5 (radio)"
     export function readPatrolData(patrol: Patrol): number {
-        request(patrol == Patrol.L ? "A0?" : patrol == Patrol.M ? "A1?" : "A2?")
         return patrol == Patrol.L ? adcL : patrol == Patrol.M ? adcM : adcR
     }
     //% blockId=radio_v5_servo block="servo|%index|angle|%angle" angle.min=0 angle.max=180 weight=90 group="Maqueen V5 (radio)"
@@ -158,9 +173,9 @@ namespace Maqueen_V5 {
     //% block="éteindre les feux RGB|%type" weight=11 group="Maqueen V5 (radio)"
     export function setRgbOff(type: DirectionType) { setRgblLed(type, CarLightColors.Black) }
     //% block="luminosité mesurée à gauche ou à droite|%type" weight=16 group="Maqueen V5 (radio)"
-    export function readLightIntensity(type: DirectionType2): number { request(type == DirectionType2.Left ? "QL?" : "QR?"); return type == DirectionType2.Left ? lightL : lightR }
+    export function readLightIntensity(type: DirectionType2): number { return type == DirectionType2.Left ? lightL : lightR }
     //% block="niveau de batterie|%type" weight=16 group="Maqueen V5 (radio)"
-    export function getBatteryData(type: BatteryType = BatteryType.Alkaline): number { send("BT", type); request("B?"); return battery }
+    export function getBatteryData(type: BatteryType = BatteryType.Alkaline): number { send("BT", type); return battery }
     //% blockId=radio_v5_version block="version du Maqueen V5" weight=1 group="Maqueen V5 (radio)"
     export function readVersion(): string { version = ""; request("V?"); return version }
 }
