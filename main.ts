@@ -1,5 +1,6 @@
 // Proxy radio de l'API Maqueen_V5. Le robot doit utiliser le même groupe radio (23).
     // Les capteurs sont diffusés en continu et mis en cache à la réception.
+//% color=#8BC34A
 namespace Maqueen_V5 {
     export enum Patrolling {
         //% block="activé"
@@ -162,13 +163,13 @@ namespace Maqueen_V5 {
     export function patrolling(patrol: Patrolling) { send("PAT", patrol == Patrolling.ON ? 1 : 0) }
     //% blockId=radio_v5_patrol_speed block="régler la vitesse du suivi de ligne|%speed" weight=254 group="Maqueen V5 (radio)"
     export function patrolSpeed(speed: PatrolSpeed) { send("PS", speed) }
-    //% blockId=radio_v5_move block="déplacer le Maqueen|%action|à la vitesse|%speed" speed.min=0 speed.max=255 weight=251 group="Maqueen V5 (radio)"
-    export function move(action: MoveAction, speed: number = 120) {
+    //% blockId=radio_v5_move block="déplacer le Maqueen|%action|à la vitesse|%speed" speed.min=0 speed.max=255 speed.defl=40 weight=251 group="Maqueen V5 (radio)"
+    export function move(action: MoveAction, speed: number = 40) {
         speed = Math.constrain(speed, 0, 255)
         radio.sendString("MV:" + action + "," + speed + ",0")
     }
-    //% blockId=radio_v5_move_for block="déplacer le Maqueen|%action|à la vitesse|%speed|pendant|%seconds|secondes" speed.min=0 speed.max=255 seconds.min=0.1 seconds.max=60 weight=250 group="Maqueen V5 (radio)"
-    export function moveFor(action: MoveAction, speed: number, seconds: number) {
+    //% blockId=radio_v5_move_for block="déplacer le Maqueen|%action|à la vitesse|%speed|pendant|%seconds|secondes" speed.min=0 speed.max=255 speed.defl=40 seconds.min=0.1 seconds.max=60 seconds.defl=1 weight=250 group="Maqueen V5 (radio)"
+    export function moveFor(action: MoveAction, speed: number = 40, seconds: number = 1) {
         speed = Math.constrain(speed, 0, 255)
         let duration = Math.constrain(Math.round(seconds * 1000), 100, 60000)
         radio.sendString("MV:" + action + "," + speed + "," + duration)
