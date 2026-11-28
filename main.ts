@@ -112,11 +112,11 @@ namespace Maqueen_V5 {
         Stop = 4
     }
     export enum UltrasonicComparison {
-        //% block="<"
+        //% block="inférieure à"
         LessThan = 1,
-        //% block=">"
+        //% block="supérieure à"
         GreaterThan = 2,
-        //% block="="
+        //% block="égale à"
         Equal = 3
     }
 
@@ -173,12 +173,17 @@ namespace Maqueen_V5 {
     //% blockId=radio_v5_motor block="moteur|%index|avancer|%direction|à la vitesse|%speed" speed.min=0 speed.max=255 weight=252 group="Maqueen V5 (radio)"
     export function motorRun(index: Motors, direction: Dir, speed: number) {
         speed = Math.constrain(speed, 0, 255)
-        if (index == Motors.All) {
-            radio.sendString("MA:" + direction + "," + speed)
-            return
+        switch (index) {
+            case Motors.All:
+                radio.sendString("MA:" + direction + "," + speed)
+                break
+            case Motors.M1:
+                radio.sendString("M0:" + direction + "," + speed)
+                break
+            case Motors.M2:
+                radio.sendString("M1:" + direction + "," + speed)
+                break
         }
-        if (index == Motors.M1) radio.sendString("M0:" + direction + "," + speed)
-        if (index == Motors.M2) radio.sendString("M1:" + direction + "," + speed)
     }
     //% blockId=radio_v5_move block="déplacer le Maqueen|%action|à la vitesse|%speed" speed.min=0 speed.max=255 weight=251 group="Maqueen V5 (radio)"
     export function move(action: MoveAction, speed: number = 120) {
