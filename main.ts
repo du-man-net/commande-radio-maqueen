@@ -143,7 +143,7 @@ namespace Maqueen_V5 {
     // Les actions composées envoient un seul ordre ; le robot les exécute localement.
     function send(order: string, value: number) { radio.sendString(order + ":" + Math.round(value)) }
     function request(order: string) { radio.sendString(order + ":0") }
-    function configureUltrasonic(operator: UltrasonicComparison, value: number, stopMode: boolean) {
+    function configureUltrasonic(operator: number, value: number, stopMode: boolean) {
         if (lastComparison != operator || lastThreshold != value || lastStopMode != stopMode) {
             lastComparison = operator
             lastThreshold = value
@@ -177,8 +177,8 @@ namespace Maqueen_V5 {
             radio.sendString("MA:" + direction + "," + speed)
             return
         }
-        if (index == Motors.M1 || index == Motors.All) radio.sendString("M0:" + direction + "," + speed)
-        if (index == Motors.M2 || index == Motors.All) radio.sendString("M1:" + direction + "," + speed)
+        if (index == Motors.M1) radio.sendString("M0:" + direction + "," + speed)
+        if (index == Motors.M2) radio.sendString("M1:" + direction + "," + speed)
     }
     //% blockId=radio_v5_move block="déplacer le Maqueen|%action|à la vitesse|%speed" speed.min=0 speed.max=255 weight=251 group="Maqueen V5 (radio)"
     export function move(action: MoveAction, speed: number = 120) {
