@@ -158,8 +158,10 @@ namespace Maqueen_V5 {
     })
 
     // API Maqueen V5
-    //% blockId=radio_v5_init block="initialiser le Maqueen V5 par radio" weight=255 group="Maqueen V5 (radio)"
-    export function I2CInit(): void { /* Le micro:bit robot initialise le contrôleur au démarrage. */ }
+    //% blockId=radio_v5_init block="initialiser le Maqueen V5 par radio sur le canal|%channel" channel.min=0 channel.max=255 channel.defl=23 weight=255 group="Maqueen V5 (radio)"
+    export function I2CInit(channel: number = 23): void {
+        radio.setGroup(Math.constrain(channel, 0, 255))
+    }
     //% blockId=radio_v5_patrolling block="suivi de ligne|%patrol" weight=253 group="Maqueen V5 (radio)"
     export function patrolling(patrol: Patrolling) { send("PAT", patrol == Patrolling.ON ? 1 : 0) }
     //% blockId=radio_v5_patrol_speed block="régler la vitesse du suivi de ligne|%speed" weight=254 group="Maqueen V5 (radio)"
@@ -174,8 +176,7 @@ namespace Maqueen_V5 {
         speed = Math.constrain(speed, 0, 255)
         let duration = Math.constrain(Math.round(seconds * 1000), 100, 60000)
         radio.sendString("MV:" + action + "," + speed + "," + duration)
-        // Le robot s'arrête localement à l'échéance ; on attend aussi ici afin
-        // que le programme MakeCode n'exécute pas le bloc suivant trop tôt.
+        // Le mouvement temporisé attend ici, quelle que soit sa direction.
         basic.pause(duration)
     }
     //% blockId=radio_v5_ultrasonic_compare block="distance ultrason|%operator|%value|cm" value.min=0 value.max=500 weight=94 group="Maqueen V5 (radio)"
