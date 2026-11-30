@@ -141,6 +141,7 @@ namespace Maqueen_V5 {
             lastComparison = operator
             lastThreshold = value
             lastStopMode = stopMode
+            ultrasonicCondition = false
             configAcknowledged = false
             configSentAt = 0
         }
@@ -183,10 +184,11 @@ namespace Maqueen_V5 {
         configureUltrasonic(operator, value, false)
         return ultrasonicCondition
     }
-    //% blockId=radio_v5_stop_on_distance block="arrêter le Maqueen si la distance ultrason|%operator|%value|cm" value.min=0 value.max=500 weight=93 group="Maqueen V5 (radio)"
-    export function stopWhenUltrasonic(operator: UltrasonicComparison, value: number) {
+    //% blockId=radio_v5_wait_until_distance block="attendre jusqu'à ce que la distance ultrason soit|%operator|%value|cm" value.min=0 value.max=500 weight=93 group="Maqueen V5 (radio)"
+    export function waitUntilUltrasonic(operator: UltrasonicComparison, value: number) {
         value = Math.constrain(value, 0, 500)
-        configureUltrasonic(operator, value, true)
+        configureUltrasonic(operator, value, false)
+        while (!ultrasonicCondition) basic.pause(10)
     }
     //% blockId=radio_v5_motor_stop block="arrêter le moteur|%motors" weight=240 group="Maqueen V5 (radio)"
     export function motorStop(motors: Motors) {
